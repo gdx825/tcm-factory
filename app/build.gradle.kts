@@ -17,8 +17,8 @@ android {
         applicationId = "com.tcmfactory"
         minSdk = 26
         targetSdk = 35
-        versionCode = 13
-        versionName = "2.0.3"
+        versionCode = 18
+        versionName = "2.3.1"
         vectorDrawables { useSupportLibrary = true }
     }
 

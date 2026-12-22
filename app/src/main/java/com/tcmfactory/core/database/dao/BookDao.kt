@@ -44,6 +44,13 @@ interface BookDao {
     @Query("DELETE FROM books WHERE id = :id AND isBuiltin = 0")
     suspend fun deleteBook(id: Long)
 
+    @Query("SELECT * FROM books WHERE title = :title AND isBuiltin = 1 LIMIT 1")
+    suspend fun getBuiltinBookByTitle(title: String): BookEntity?
+
+    /** 升级内置古籍时移除旧版占位条目；章节与书签由外键级联删除。 */
+    @Query("DELETE FROM books WHERE title = :title AND isBuiltin = 1")
+    suspend fun deleteBuiltinByTitle(title: String)
+
     @Query(
         """
         UPDATE books SET

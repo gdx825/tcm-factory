@@ -551,7 +551,7 @@ private fun SourceSettingsCard(state: KnowledgeUiState, viewModel: KnowledgeView
 
             if (state.sources.urls.isEmpty()) {
                 Text(
-                    text = "尚未添加数据源。点下方「填入官方源」即可接收题库与支持者名单更新。",
+                    text = "尚未添加数据源。点下方「填入官方源」即可接收题库更新。",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )

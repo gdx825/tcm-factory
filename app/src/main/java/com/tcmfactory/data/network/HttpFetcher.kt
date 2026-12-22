@@ -3,6 +3,9 @@ package com.tcmfactory.data.network
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import java.io.ByteArrayOutputStream
+import java.io.File
+import java.io.FileOutputStream
+import java.util.concurrent.TimeUnit
 
 /**
  * 纯 HTTP 抓取层：只负责「把 URL 的内容取回来，并限制体积」。
@@ -23,6 +26,13 @@ class HttpFetcher(private val client: OkHttpClient) {
     fun getBytes(
         url: String,
         maxBytes: Long,
+        /**
+         * 本次请求的额外总超时（毫秒）。为 null 时沿用共享客户端的 10 分钟兜底。
+         * 检查更新这类「小文件、要求快速失败」的请求应传入较短的值：
+         * 共享客户端的长超时是为了下载 20MB 的安装包，不能拿来等一篇 JSON。
+         * 放在 onProgress 之前，是为了让 onProgress 继续能写成尾随 lambda。
+         */
+        callTimeoutMs: Long? = null,
         onProgress: ((downloaded: Long, total: Long) -> Unit)? = null
     ): ByteArray {
         val request = Request.Builder()
@@ -31,7 +41,13 @@ class HttpFetcher(private val client: OkHttpClient) {
             .header("User-Agent", "TcmFactory-Android")
             .build()
 
-        client.newCall(request).execute().use { response ->
+        val httpClient = if (callTimeoutMs != null && callTimeoutMs > 0) {
+            client.newBuilder().callTimeout(callTimeoutMs, TimeUnit.MILLISECONDS).build()
+        } else {
+            client
+        }
+
+        httpClient.newCall(request).execute().use { response ->
             if (!response.isSuccessful) {
                 val message = response.message.ifBlank { "" }
                 throw IllegalStateException("HTTP ${response.code} $message".trim())
@@ -68,6 +84,75 @@ class HttpFetcher(private val client: OkHttpClient) {
             }
             if (read == 0L) throw IllegalStateException("响应内容为空")
             return output.toByteArray()
+        }
+    }
+
+    /**
+     * 把响应流式写入文件（用于下载 APK，避免把 20MB 安装包整个读进内存）。
+     *
+     * 先写 `.part` 临时文件，完整下载并确认非空后才替换目标文件；
+     * 中途失败会删除临时文件，不会留下一个看起来像 APK 的半截文件。
+     */
+    fun downloadToFile(
+        url: String,
+        dest: File,
+        maxBytes: Long,
+        onProgress: ((downloaded: Long, total: Long) -> Unit)? = null
+    ) {
+        dest.parentFile?.mkdirs()
+        val tmp = File(dest.parentFile, dest.name + ".part")
+        try {
+            val request = Request.Builder()
+                .url(url)
+                .header("Accept", "application/vnd.android.package-archive, */*")
+                .header("User-Agent", "TcmFactory-Android")
+                .build()
+
+            client.newCall(request).execute().use { response ->
+                if (!response.isSuccessful) {
+                    val message = response.message.ifBlank { "" }
+                    throw IllegalStateException("HTTP ${response.code} $message".trim())
+                }
+                val body = response.body ?: throw IllegalStateException("响应内容为空")
+
+                val contentLength = body.contentLength()
+                if (contentLength > maxBytes) {
+                    throw IllegalStateException(
+                        "文件体积 ${formatBytes(contentLength)} 超过上限 ${formatBytes(maxBytes)}"
+                    )
+                }
+                val total = if (contentLength > 0) contentLength else 0L
+                var read = 0L
+
+                body.byteStream().use { input ->
+                    FileOutputStream(tmp).use { output ->
+                        val buffer = ByteArray(64 * 1024)
+                        while (true) {
+                            val n = input.read(buffer)
+                            if (n < 0) break
+                            read += n
+                            if (read > maxBytes) {
+                                throw IllegalStateException(
+                                    "实际下载体积超过上限 ${formatBytes(maxBytes)}，已中止"
+                                )
+                            }
+                            output.write(buffer, 0, n)
+                            onProgress?.invoke(read, total)
+                        }
+                        output.flush()
+                    }
+                }
+                if (read == 0L) throw IllegalStateException("响应内容为空")
+            }
+
+            if (dest.exists()) dest.delete()
+            if (!tmp.renameTo(dest)) {
+                tmp.copyTo(dest, overwrite = true)
+                tmp.delete()
+            }
+        } catch (t: Throwable) {
+            tmp.delete()
+            throw t
         }
     }
 

@@ -99,7 +99,10 @@ class KnowledgeRepository @Inject constructor(
     // ================= 查询 =================
 
     fun observeInstalledPacks(): Flow<List<InstalledPack>> =
-        knowledgeDao.observeAllPacks().map { list -> list.map { it.toDomain() } }
+        knowledgeDao.observeAllPacks().map { list ->
+            // 支持者名单已从应用内移除；老用户数据库里可能还留着这个包，不再展示。
+            list.filter { it.kind != PackKind.SUPPORTERS }.map { it.toDomain() }
+        }
 
     suspend fun installedPacks(): List<InstalledPack> =
         withContext(Dispatchers.IO) { knowledgeDao.getAllPacks().map { it.toDomain() } }
@@ -195,6 +198,8 @@ class KnowledgeRepository @Inject constructor(
     suspend fun installFromBytes(
         bytes: ByteArray,
         displayName: String,
+        /** 内置包用：已安装同一版本时直接跳过，避免每次发版都把 3 万题重写一遍。 */
+        skipIfSameVersion: Boolean = false,
         onStage: (String) -> Unit = {}
     ): InstallReport = withContext(Dispatchers.IO) {
         // 本地文件不受网络层体积保护，必须在这里兜底：
@@ -228,7 +233,8 @@ class KnowledgeRepository @Inject constructor(
             source = PackSource.FILE,
             sourceUrl = displayName,
             fallbackName = displayName,
-            fallbackKind = pack.kind
+            fallbackKind = pack.kind,
+            skipIfSameVersion = skipIfSameVersion
         )
     }
 
@@ -239,7 +245,8 @@ class KnowledgeRepository @Inject constructor(
         source: String,
         sourceUrl: String?,
         fallbackName: String,
-        fallbackKind: String
+        fallbackKind: String,
+        skipIfSameVersion: Boolean = false
     ): InstallReport {
         // ---- 整包级校验 ----
         PackValidator.rejectReason(pack, expectedPackId)?.let { reason ->
@@ -247,6 +254,23 @@ class KnowledgeRepository @Inject constructor(
                 manifestEntryOf(pack, fallbackName, fallbackKind, sha256, sourceUrl),
                 source, "该知识包已被拒绝：$reason"
             )
+        }
+
+        if (skipIfSameVersion) {
+            val installed = knowledgeDao.getPack(pack.packId)
+            if (installed != null && installed.version == pack.version && installed.kind == pack.kind) {
+                return InstallReport(
+                    packId = pack.packId,
+                    packName = pack.packName.ifBlank { fallbackName },
+                    version = pack.version,
+                    kind = pack.kind,
+                    source = source,
+                    added = 0,
+                    updated = 0,
+                    success = true,
+                    warnings = listOf("已安装同一版本，跳过写入")
+                )
+            }
         }
 
         val parsed = PackValidator.parse(pack)
@@ -395,6 +419,17 @@ class KnowledgeRepository @Inject constructor(
         var added = 0
         var updated = 0
 
+        // 一次取出本包已有条目，避免「一题两次查询」；首次安装 3 万题时这是主要耗时点。
+        val existingIds = knowledgeDao.getQuestionIdsOfPack(pack.packId)
+            .mapNotNull { row -> row.externalId?.let { it to row.id } }
+            .toMap()
+        // 旧版题库页导入过的同题（packId 不是 tcm.quiz.*）按题干认领：
+        // 沿用旧行 id，用户的答题记录与错题本不丢，也不会同一道题显示两遍。
+        val legacyByStem = knowledgeDao.getLegacyQuestionIndex()
+            .associate { it.stem.trim() to it.id }
+            .toMutableMap()
+
+        val pending = ArrayList<QuestionEntity>(parsed.questions.size)
         parsed.questions.forEachIndexed { index, dto ->
             val subject = dto.subject?.trim().takeUnless { it.isNullOrEmpty() }
                 ?: pack.subject?.trim().takeUnless { it.isNullOrEmpty() }
@@ -408,26 +443,28 @@ class KnowledgeRepository @Inject constructor(
                 ?.let { KnowledgeJson.encodeToString(STRING_LIST_SERIALIZER, it) }
             val answerJson = KnowledgeJson.encodeToString(INT_LIST_SERIALIZER, normalized.answerIndices)
 
-            val existingId = knowledgeDao.findQuestionId(pack.packId, dto.externalId)
+            var existingId = existingIds[dto.externalId]
+            var claimedLegacy = false
             if (existingId == null) {
-                knowledgeDao.insertQuestion(
-                    QuestionEntity(
-                        subject = subject,
-                        chapter = dto.chapter,
-                        type = type,
-                        stem = dto.stem,
-                        optionsJson = optionsJson,
-                        answerJson = answerJson,
-                        explanation = dto.explanation,
-                        difficulty = dto.difficulty,
-                        sourceRef = dto.sourceRef,
-                        tags = encodeTags(dto.tags),
-                        packId = pack.packId,
-                        externalId = dto.externalId,
-                        createdAt = now + index
-                    )
+                existingId = legacyByStem.remove(dto.stem.trim())
+                claimedLegacy = existingId != null
+            }
+            if (existingId == null) {
+                pending += QuestionEntity(
+                    subject = subject,
+                    chapter = dto.chapter,
+                    type = type,
+                    stem = dto.stem,
+                    optionsJson = optionsJson,
+                    answerJson = answerJson,
+                    explanation = dto.explanation,
+                    difficulty = dto.difficulty,
+                    sourceRef = dto.sourceRef,
+                    tags = encodeTags(dto.tags),
+                    packId = pack.packId,
+                    externalId = dto.externalId,
+                    createdAt = now + index
                 )
-                added++
             } else {
                 knowledgeDao.updateQuestionContent(
                     id = existingId,
@@ -443,8 +480,15 @@ class KnowledgeRepository @Inject constructor(
                     tags = encodeTags(dto.tags),
                     packId = pack.packId
                 )
+                if (claimedLegacy) {
+                    knowledgeDao.attachQuestionToPack(existingId, pack.packId, dto.externalId)
+                }
                 updated++
             }
+        }
+        if (pending.isNotEmpty()) {
+            knowledgeDao.insertQuestionsIgnore(pending)
+            added += pending.size
         }
         return added to updated
     }

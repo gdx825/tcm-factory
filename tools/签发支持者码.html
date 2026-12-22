@@ -1,0 +1,498 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>中医工厂 · 支持者码签发</title>
+<style>
+  :root {
+    --bg: #f6f3ee;
+    --card: #ffffff;
+    --line: #e3ddd3;
+    --ink: #2f2a25;
+    --ink-soft: #6b6259;
+    --brand: #8a5a3b;
+    --brand-soft: #f3ece5;
+    --ok: #2e7d4f;
+    --err: #b3382c;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; padding: 24px 16px 60px;
+    background: var(--bg); color: var(--ink);
+    font: 15px/1.7 -apple-system, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+  }
+  .wrap { max-width: 680px; margin: 0 auto; }
+  h1 { font-size: 21px; margin: 0 0 4px; }
+  .sub { color: var(--ink-soft); font-size: 13px; margin-bottom: 22px; }
+  .card {
+    background: var(--card); border: 1px solid var(--line);
+    border-radius: 14px; padding: 18px 20px; margin-bottom: 14px;
+  }
+  .step { font-weight: 600; font-size: 15px; margin-bottom: 12px; }
+  .step span {
+    display: inline-block; width: 22px; height: 22px; line-height: 22px;
+    text-align: center; border-radius: 50%; background: var(--brand);
+    color: #fff; font-size: 13px; margin-right: 8px;
+  }
+  label { display: block; font-size: 13px; color: var(--ink-soft); margin: 10px 0 5px; }
+  input[type=text], textarea, select {
+    width: 100%; padding: 10px 12px; font-size: 14px;
+    border: 1px solid var(--line); border-radius: 9px;
+    background: #fdfcfa; color: var(--ink);
+    font-family: inherit;
+  }
+  textarea { min-height: 78px; resize: vertical; font-size: 12px; font-family: ui-monospace, Consolas, monospace; }
+  input[type=file] { font-size: 13px; }
+  button {
+    font: inherit; font-size: 14px; padding: 10px 20px; border-radius: 9px;
+    border: 1px solid var(--brand); background: var(--brand); color: #fff;
+    cursor: pointer;
+  }
+  button:hover { opacity: .92; }
+  button:disabled { opacity: .45; cursor: not-allowed; }
+  button.ghost { background: #fff; color: var(--brand); }
+  .row { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+  .status { font-size: 13px; margin-top: 8px; }
+  .ok { color: var(--ok); }
+  .err { color: var(--err); }
+  .muted { color: var(--ink-soft); }
+  .code {
+    font-family: ui-monospace, Consolas, monospace; font-size: 13px;
+    word-break: break-all; background: var(--brand-soft);
+    border: 1px dashed var(--brand); border-radius: 10px;
+    padding: 14px; margin: 12px 0; user-select: all; line-height: 1.6;
+  }
+  .hint { font-size: 12.5px; color: var(--ink-soft); margin-top: 10px; }
+  .log { font-size: 12.5px; color: var(--ink-soft); margin-top: 6px; }
+  details { margin-top: 8px; }
+  summary { cursor: pointer; font-size: 13px; color: var(--brand); }
+  .big-ok { font-size: 14px; font-weight: 600; }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <h1>中医工厂 · 支持者码签发</h1>
+  <div class="sub">
+    全部计算都在你这台电脑的浏览器里完成，<b>私钥不会上传到任何地方</b>，断网也能用。
+  </div>
+
+  <!-- ① 私钥 -->
+  <div class="card">
+    <div class="step"><span>1</span>载入私钥</div>
+    <input type="file" id="keyFile" accept=".pem,.key,.txt">
+    <div class="hint">
+      选 <code>激活码私钥.pem</code> 这个文件。选过一次后本机会记住，
+      下次打开就不用再选了。
+    </div>
+    <div class="status" id="keyStatus"></div>
+    <details>
+      <summary>没有文件选择框？点这里改为手动粘贴</summary>
+      <textarea id="keyPaste" placeholder="把 激活码私钥.pem 用记事本打开，全选复制，粘到这里"></textarea>
+      <div class="row" style="margin-top:8px">
+        <button class="ghost" id="usePaste">用这段内容</button>
+        <button class="ghost" id="forgetKey">清除已记住的私钥</button>
+      </div>
+    </details>
+    <div class="row" style="margin-top:10px">
+      <button class="ghost" id="forgetKey2">清除已记住的私钥</button>
+    </div>
+  </div>
+
+  <!-- ② 打赏者 -->
+  <div class="card">
+    <div class="step"><span>2</span>填写打赏者信息</div>
+    <label>昵称（必填，只给你自己看，不会写进码里）</label>
+    <input type="text" id="name" placeholder="例如：微信 · 张三">
+    <label>备注（随便写，可留空）</label>
+    <input type="text" id="note" placeholder="例如：20 元 / 支付宝 / 2026-10-15">
+    <label>序号</label>
+    <div class="row">
+      <input type="text" id="serial" style="width:140px" value="1001">
+      <span class="muted" style="font-size:12.5px">每签发一个自动 +1，不用手动改</span>
+    </div>
+  </div>
+
+  <!-- ③ 生成 -->
+  <div class="card">
+    <div class="step"><span>3</span>生成并复制</div>
+    <div class="row">
+      <button id="gen" disabled>生成支持者码</button>
+      <button class="ghost" id="copy" disabled>复制</button>
+    </div>
+    <div id="result"></div>
+    <div class="hint">
+      生成后会自动做一次签名校验。看到「本地校验通过」就说明这个码有效，
+      可以直接发给对方。
+    </div>
+  </div>
+
+  <!-- 说明 -->
+  <div class="card">
+    <div class="step">发给对方的话（可直接复制）</div>
+    <div class="code" id="msg" style="font-family:inherit;font-size:13.5px">
+      感谢支持！这是给你的支持者码，在 App 里这样用：<br>
+      <b>我的 → 设置 → 支持开发</b>，找到「输入支持者码」，把码完整粘进去，确定后徽标点亮。<br>
+      这串码只表示「你支持过」，不会解锁任何功能 —— 软件本来就是全功能免费的 🙂
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="step">签发记录</div>
+    <div class="log" id="history">（还没有记录）</div>
+    <div class="row" style="margin-top:10px">
+      <button class="ghost" id="exportLog">导出记录（CSV）</button>
+      <button class="ghost" id="clearLog">清空记录</button>
+    </div>
+    <div class="hint">
+      记录只存在这台电脑的浏览器里，用于日后核对「这串码是谁的」。
+      想留档就点导出，自己存一份。
+    </div>
+  </div>
+
+</div>
+
+<script>
+"use strict";
+
+// ============================================================
+//  与 Android 端 LicenseFormat.kt / Python 端 make_license.py
+//  必须严格一致的常量。改动这里等于改动协议，务必同步两端。
+// ============================================================
+const PREFIX = "TCMF1";
+const VERSION_CURRENT = 1;
+const TIER_STANDARD = 1;
+const VALID_FOREVER = 0xFFFF;
+const PAYLOAD_BYTES = 11;
+const SIGNATURE_BYTES = 64;
+const TOTAL_BYTES = PAYLOAD_BYTES + SIGNATURE_BYTES;   // 75，恰好是 5 的倍数
+const CHARS = TOTAL_BYTES / 5 * 8;                     // 120，无 Base32 填充位
+
+/** 签发日期的计时起点，与 Kotlin 侧 EPOCH_DAY_MS 一致（2026-01-01 UTC）。 */
+const EPOCH_DAY_MS = Date.UTC(2026, 0, 1);
+
+/** App 内置的验签公钥（Base64，X.509 SubjectPublicKeyInfo）。 */
+const APP_PUBLIC_KEY_B64 =
+  "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEiPRDNDseIK56Z9fOb06ER4lee0TuNO" +
+  "VhJ2Dp9w/fSIevH+a8J5oAgSpT1C3+ntTHxC++3TSo33n4u89Mn9RdDQ==";
+
+const LS_KEY = "tcm_private_key";
+const LS_SERIAL = "tcm_next_serial";
+const LS_LOG = "tcm_issue_log";
+
+// ---------------- Base32（RFC 4648，大写，无填充） ----------------
+const B32_ALPHABET = "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567";
+
+function base32Encode(bytes) {
+  let bits = 0, value = 0, out = "";
+  for (let i = 0; i < bytes.length; i++) {
+    value = (value << 8) | bytes[i];
+    bits += 8;
+    while (bits >= 5) {
+      out += B32_ALPHABET[(value >>> (bits - 5)) & 31];
+      bits -= 5;
+    }
+  }
+  if (bits > 0) out += B32_ALPHABET[(value << (5 - bits)) & 31];
+  return out;
+}
+
+// ---------------- 载荷构造（大端，11 字节） ----------------
+function buildPayload(tier, validDays, serial, issuedDays) {
+  const buf = new ArrayBuffer(PAYLOAD_BYTES);
+  const dv = new DataView(buf);
+  dv.setUint8(0, VERSION_CURRENT);
+  dv.setUint8(1, tier);
+  dv.setUint16(2, validDays, false);
+  dv.setUint32(4, serial, false);
+  dv.setUint16(8, issuedDays, false);
+  dv.setUint8(10, 0);
+  return new Uint8Array(buf);
+}
+
+// ---------------- PEM → DER ----------------
+function pemToDer(pemText) {
+  const body = pemText
+    .replace(/-----BEGIN [^-]+-----/g, "")
+    .replace(/-----END [^-]+-----/g, "")
+    .replace(/\s+/g, "");
+  if (!body) throw new Error("这段内容里没找到 PEM 主体");
+  let bin;
+  try {
+    bin = atob(body);
+  } catch (e) {
+    throw new Error("Base64 解码失败，可能复制时漏了字符");
+  }
+  const der = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) der[i] = bin.charCodeAt(i);
+  return der;
+}
+
+function b64ToBytes(b64) {
+  const bin = atob(b64.replace(/\s+/g, ""));
+  const out = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+  return out;
+}
+
+// ---------------- 状态 ----------------
+let signingKey = null;
+let verifyKey = null;
+
+const $ = (id) => document.getElementById(id);
+
+function setStatus(el, text, cls) {
+  el.className = "status " + (cls || "");
+  el.textContent = text;
+}
+
+async function loadKeyFromPem(pemText, remember) {
+  if (!window.crypto || !window.crypto.subtle) {
+    throw new Error("这个浏览器不支持 WebCrypto，请用 Chrome / Edge / Firefox 打开");
+  }
+  const der = pemToDer(pemText);
+  let key;
+  try {
+    key = await crypto.subtle.importKey(
+      "pkcs8", der,
+      { name: "ECDSA", namedCurve: "P-256" },
+      false, ["sign"]
+    );
+  } catch (e) {
+    throw new Error("这把私钥读不了，请确认选的是 激活码私钥.pem（P-256 / PKCS#8）");
+  }
+  signingKey = key;
+  verifyKey = await crypto.subtle.importKey(
+    "spki", b64ToBytes(APP_PUBLIC_KEY_B64),
+    { name: "ECDSA", namedCurve: "P-256" },
+    false, ["verify"]
+  );
+  // 自检：签一段固定内容再用公钥验回，确认这把私钥与 App 内置公钥配对
+  const probe = new Uint8Array([1, 2, 3, 4, 5]);
+  const probeSig = await crypto.subtle.sign({ name: "ECDSA", hash: "SHA-256" }, signingKey, probe);
+  const ok = await crypto.subtle.verify(
+    { name: "ECDSA", hash: "SHA-256" }, verifyKey, probeSig, probe
+  );
+  if (!ok) throw new Error("这把私钥与 App 内置公钥对不上，签出来的码手机认不了");
+
+  if (remember) {
+    try { localStorage.setItem(LS_KEY, pemText); } catch (e) { /* 隐私模式下会失败，忽略 */ }
+  }
+  setStatus($("keyStatus"), "✅ 私钥已载入，并已确认与 App 内置公钥配对", "ok");
+  $("gen").disabled = false;
+}
+
+// ---------------- 生成 ----------------
+async function generate() {
+  const name = $("name").value.trim();
+  if (!name) { alert("请先填打赏者昵称"); $("name").focus(); return; }
+  if (!signingKey) { alert("请先载入私钥"); return; }
+
+  let serial = parseInt($("serial").value, 10);
+  if (!Number.isInteger(serial) || serial <= 0 || serial > 0xFFFFFFFF) {
+    alert("序号必须是 1 ~ 4294967295 之间的整数");
+    return;
+  }
+
+  const issuedDays = Math.floor((Date.now() - EPOCH_DAY_MS) / 86400000);
+  if (issuedDays < 0 || issuedDays > 0xFFFF) {
+    alert("系统日期超出可表示范围（2026-01-01 起 65535 天内）");
+    return;
+  }
+
+  const payload = buildPayload(TIER_STANDARD, VALID_FOREVER, serial, issuedDays);
+  const sigRaw = new Uint8Array(
+    await crypto.subtle.sign({ name: "ECDSA", hash: "SHA-256" }, signingKey, payload)
+  );
+
+  // 规范里 ECDSA 输出是裸的 r||s（64 字节）。若某个浏览器给了 DER，
+  // 这里转换一下 —— 不转的话码会长短不一，手机上直接判为无效。
+  let sig = sigRaw;
+  if (sigRaw.length !== SIGNATURE_BYTES) {
+    sig = derToRawSignature(sigRaw);
+  }
+
+  const raw = new Uint8Array(TOTAL_BYTES);
+  raw.set(payload, 0);
+  raw.set(sig, PAYLOAD_BYTES);
+  const code = PREFIX + base32Encode(raw);
+
+  // ---- 自检：用 App 内置公钥验回 ----
+  let verified = false;
+  try {
+    verified = await crypto.subtle.verify(
+      { name: "ECDSA", hash: "SHA-256" }, verifyKey, sig, payload
+    );
+  } catch (e) { verified = false; }
+
+  const issuedDate = new Date(EPOCH_DAY_MS + issuedDays * 86400000)
+    .toISOString().slice(0, 10);
+
+  $("result").innerHTML =
+    '<div class="code" id="codeOut">' + code + "</div>" +
+    '<div class="big-ok ' + (verified ? "ok" : "err") + '">' +
+      (verified ? "✅ 本地校验通过 —— 这个码在手机上有效" : "⚠️ 校验未通过，请不要发出去") +
+    "</div>" +
+    '<div class="log">序号 ' + serial + " · 签发于 " + issuedDate + " · 永久有效 · 长度 " + code.length + " 位</div>";
+
+  $("copy").disabled = false;
+  $("copy").dataset.code = code;
+
+  // 序号 +1，下次不用手动改
+  $("serial").value = String(serial + 1);
+  try { localStorage.setItem(LS_SERIAL, String(serial + 1)); } catch (e) {}
+
+  // 记录
+  const log = readLog();
+  log.unshift({
+    t: new Date().toISOString().slice(0, 19).replace("T", " "),
+    name: name, note: $("note").value.trim(), serial: serial, code: code
+  });
+  try { localStorage.setItem(LS_LOG, JSON.stringify(log.slice(0, 500))); } catch (e) {}
+  renderLog();
+
+  // 顺手复制
+  try {
+    await navigator.clipboard.writeText(code);
+    $("copy").textContent = "已复制 ✓";
+    setTimeout(() => { $("copy").textContent = "复制"; }, 2000);
+  } catch (e) {
+    // file:// 或权限受限时降级为手动选中
+  }
+}
+
+/** DER 签名 → 裸 r||s。只在不合规的浏览器上才会走到。 */
+function derToRawSignature(der) {
+  // 结构：30 <len> 02 <rlen> <r> 02 <slen> <s>
+  let i = 0;
+  if (der[i++] !== 0x30) throw new Error("签名格式异常");
+  let len = der[i++];
+  if (len & 0x80) { const n = len & 0x7f; len = 0; for (let k = 0; k < n; k++) len = (len << 8) | der[i++]; }
+  if (der[i++] !== 0x02) throw new Error("签名格式异常");
+  let rLen = der[i++];
+  const r = der.slice(i, i + rLen); i += rLen;
+  if (der[i++] !== 0x02) throw new Error("签名格式异常");
+  let sLen = der[i++];
+  const s = der.slice(i, i + sLen);
+  const out = new Uint8Array(64);
+  out.set(r.slice(Math.max(0, r.length - 32)), Math.max(0, 32 - r.length));
+  out.set(s.slice(Math.max(0, s.length - 32)), 32 + Math.max(0, 32 - s.length));
+  return out;
+}
+
+// ---------------- 记录 ----------------
+function readLog() {
+  try { return JSON.parse(localStorage.getItem(LS_LOG) || "[]"); } catch (e) { return []; }
+}
+
+function renderLog() {
+  const log = readLog();
+  const el = $("history");
+  if (!log.length) { el.textContent = "（还没有记录）"; return; }
+  el.innerHTML = log.slice(0, 8).map(function (r) {
+    return "· 序号 " + r.serial + " · " + r.name +
+      (r.note ? "（" + r.note + "）" : "") + " · " + r.t;
+  }).join("<br>") + (log.length > 8 ? '<br><span class="muted">…共 ' + log.length + " 条</span>" : "");
+}
+
+function exportLog() {
+  const log = readLog();
+  if (!log.length) { alert("还没有记录"); return; }
+  const rows = [["签发时间", "序号", "打赏者昵称", "备注", "支持者码"]];
+  log.forEach(function (r) { rows.push([r.t, r.serial, r.name, r.note, r.code]); });
+  const csv = "\uFEFF" + rows.map(function (r) {
+    return r.map(function (c) {
+      c = String(c == null ? "" : c);
+      return /[",\n]/.test(c) ? '"' + c.replace(/"/g, '""') + '"' : c;
+    }).join(",");
+  }).join("\r\n");
+  const blob = new Blob([csv], { type: "text/csv;charset=utf-8" });
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = "签发记录.csv";
+  a.click();
+}
+
+// ---------------- 事件绑定 ----------------
+$("keyFile").addEventListener("change", function (ev) {
+  const f = ev.target.files && ev.target.files[0];
+  if (!f) return;
+  const reader = new FileReader();
+  reader.onload = function () {
+    loadKeyFromPem(String(reader.result), true)
+      .catch(function (e) { setStatus($("keyStatus"), "❌ " + e.message, "err"); });
+  };
+  reader.readAsText(f);
+});
+
+$("usePaste").addEventListener("click", function () {
+  const pem = $("keyPaste").value.trim();
+  if (!pem) { alert("先把私钥内容粘进文本框"); return; }
+  loadKeyFromPem(pem, true)
+    .catch(function (e) { setStatus($("keyStatus"), "❌ " + e.message, "err"); });
+});
+
+function forgetKey() {
+  try { localStorage.removeItem(LS_KEY); } catch (e) {}
+  signingKey = null;
+  $("gen").disabled = true;
+  setStatus($("keyStatus"), "已清除本机记住的私钥。需要重新选择文件。", "muted");
+}
+$("forgetKey").addEventListener("click", forgetKey);
+$("forgetKey2").addEventListener("click", forgetKey);
+
+$("gen").addEventListener("click", function () {
+  generate().catch(function (e) { alert("生成失败：" + e.message); });
+});
+
+$("copy").addEventListener("click", async function () {
+  const code = $("copy").dataset.code || "";
+  if (!code) return;
+  try {
+    await navigator.clipboard.writeText(code);
+  } catch (e) {
+    // file:// 下 clipboard 可能被拒，退回老办法
+    const ta = document.createElement("textarea");
+    ta.value = code; document.body.appendChild(ta); ta.select();
+    document.execCommand("copy"); document.body.removeChild(ta);
+  }
+  $("copy").textContent = "已复制 ✓";
+  setTimeout(() => { $("copy").textContent = "复制"; }, 2000);
+});
+
+$("clearLog").addEventListener("click", function () {
+  if (!confirm("确定清空签发记录？此操作不可撤销。")) return;
+  try { localStorage.removeItem(LS_LOG); } catch (e) {}
+  renderLog();
+});
+
+$("exportLog").addEventListener("click", exportLog);
+
+// ---------------- 启动 ----------------
+(function init() {
+  try {
+    const savedSerial = localStorage.getItem(LS_SERIAL);
+    if (savedSerial) $("serial").value = savedSerial;
+  } catch (e) {}
+  renderLog();
+  let saved = null;
+  try { saved = localStorage.getItem(LS_KEY); } catch (e) {}
+  if (saved) {
+    loadKeyFromPem(saved, false)
+      .then(function () {
+        setStatus($("keyStatus"), "✅ 已使用本机记住的私钥（无需重新选择）", "ok");
+      })
+      .catch(function (e) {
+        setStatus($("keyStatus"), "记住的私钥不可用：" + e.message + "，请重新选择文件", "err");
+      });
+  } else {
+    setStatus($("keyStatus"), "尚未载入私钥，请选择 激活码私钥.pem", "muted");
+  }
+  if (!window.crypto || !window.crypto.subtle) {
+    setStatus($("keyStatus"), "❌ 这个浏览器不支持 WebCrypto，请换 Chrome / Edge 打开", "err");
+  }
+})();
+</script>
+</body>
+</html>

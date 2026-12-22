@@ -46,7 +46,9 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import com.tcmfactory.core.datastore.SettingsRepository
 import com.tcmfactory.core.datastore.UserSettings
+import com.tcmfactory.data.update.AppUpdateState
 import com.tcmfactory.data.work.WorkScheduler
+import com.tcmfactory.feature.update.AppUpdateViewModel
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.flow.SharingStarted
@@ -103,10 +105,21 @@ fun SettingsScreen(
     onOpenStats: () -> Unit = {},
     onOpenLegal: () -> Unit = {},
     onOpenReward: () -> Unit = {},
-    onOpenSupporters: () -> Unit = {},
-    viewModel: SettingsViewModel = hiltViewModel()
+    viewModel: SettingsViewModel = hiltViewModel(),
+    updateViewModel: AppUpdateViewModel = hiltViewModel()
 ) {
     val settings by viewModel.settings.collectAsStateWithLifecycle()
+    val updateState by updateViewModel.state.collectAsStateWithLifecycle()
+    val currentUpdateState = updateState
+    val updateSubtitle = when (currentUpdateState) {
+        is AppUpdateState.Checking -> "正在检查…"
+        AppUpdateState.UpToDate -> "已是最新版本"
+        is AppUpdateState.Downloading -> "正在下载 v${currentUpdateState.info.versionName}…"
+        is AppUpdateState.Verifying -> "正在校验安装包…"
+        is AppUpdateState.ReadyToInstall -> "v${currentUpdateState.info.versionName} 已下载，可安装"
+        is AppUpdateState.Failed -> "检查失败，点此重试"
+        else -> "当前版本 v${com.tcmfactory.BuildConfig.VERSION_NAME}"
+    }
     val context = LocalContext.current
 
     // 授权结果不改变开关状态：无论是否授权都保存用户的选择，
@@ -331,15 +344,15 @@ fun SettingsScreen(
                 )
                 HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                 NavRow(
-                    title = "支持开发",
-                    subtitle = "本软件完全免费，所有功能无限制。打赏仅用于支持开发",
-                    onClick = onOpenReward
+                    title = "检查更新",
+                    subtitle = updateSubtitle,
+                    onClick = { updateViewModel.check(true) }
                 )
                 HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                 NavRow(
-                    title = "支持者名单",
-                    subtitle = "感谢愿意公开留名的每一位",
-                    onClick = onOpenSupporters
+                    title = "支持开发",
+                    subtitle = "本软件完全免费，所有功能无限制。打赏仅用于支持开发",
+                    onClick = onOpenReward
                 )
             }
         }

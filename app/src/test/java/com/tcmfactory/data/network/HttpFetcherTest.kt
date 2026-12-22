@@ -6,9 +6,12 @@ import okhttp3.mockwebserver.MockWebServer
 import org.junit.After
 import org.junit.Before
 import org.junit.Test
+import java.io.File
+import java.nio.file.Files
 import java.util.concurrent.TimeUnit
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
+import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 /**
@@ -46,6 +49,21 @@ class HttpFetcherTest {
         val bytes = fetcher.getBytes(server.url("/manifest.json").toString(), 1024 * 1024)
 
         assertEquals("""{"schemaVersion":1}""", bytes.decodeToString())
+    }
+
+    @Test
+    fun `检查更新请求可按调用方传入的短超时快速失败`() {
+        // 共享客户端读超时是 5 秒；这里服务端故意拖 3 秒，而调用方只给 300 毫秒。
+        // 若 callTimeoutMs 没生效，这个用例会等满 3 秒仍成功返回。
+        server.enqueue(MockResponse().setBody("""{"versionCode":17}""").setBodyDelay(3, TimeUnit.SECONDS))
+
+        assertFailsWith<Exception> {
+            fetcher.getBytes(
+                url = server.url("/update.json").toString(),
+                maxBytes = 1024,
+                callTimeoutMs = 300
+            )
+        }
     }
 
     @Test
@@ -114,6 +132,39 @@ class HttpFetcherTest {
         assertFailsWith<IllegalStateException> {
             fetcher.getBytes(server.url("/empty.json").toString(), 1024)
         }
+    }
+
+    @Test
+    fun `下载到文件内容完整且不留下临时文件`() {
+        val payload = "apk-content-".repeat(500)
+        server.enqueue(MockResponse().setBody(payload))
+        val dir = Files.createTempDirectory("tcm-update-test").toFile()
+        val dest = File(dir, "update.apk")
+
+        var last = 0L
+        fetcher.downloadToFile(server.url("/app.apk").toString(), dest, 1024 * 1024) { done, _ ->
+            last = done
+        }
+
+        assertEquals(payload, dest.readText())
+        assertEquals(payload.length.toLong(), last)
+        assertFalse(File(dir, "update.apk.part").exists())
+        dir.deleteRecursively()
+    }
+
+    @Test
+    fun `下载超过体积上限时失败并清理半截文件`() {
+        server.enqueue(MockResponse().setChunkedBody("x".repeat(9000), 512))
+        val dir = Files.createTempDirectory("tcm-update-test").toFile()
+        val dest = File(dir, "too-big.apk")
+
+        assertFailsWith<IllegalStateException> {
+            fetcher.downloadToFile(server.url("/big.apk").toString(), dest, 1000)
+        }
+
+        assertFalse(dest.exists())
+        assertFalse(File(dir, "too-big.apk.part").exists())
+        dir.deleteRecursively()
     }
 
     @Test

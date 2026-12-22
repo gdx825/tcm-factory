@@ -1,0 +1,16 @@
+{
+  "schemaVersion": 1,
+  "versionCode": 18,
+  "versionName": "2.3.1",
+  "apkUrl": "https://cdn.jsdelivr.net/gh/gdx825/tcm-factory@main/apk/tcm-factory-v2.3.1.apk",
+  "apkFallbackUrl": "https://raw.githubusercontent.com/gdx825/tcm-factory/main/apk/tcm-factory-v2.3.1.apk",
+  "apkSha256": "20abbbfd8e0d1280994a26c698e16c5c9dc663d0d80bd14e3b609e4b789794f0",
+  "apkSize": 21114585,
+  "releaseNotes": [
+    "修复「检查更新」按钮：手动点击立即生效，不再被后台检查卡住",
+    "每个更新源限时 8 秒，弱网下也能尽快给出结果",
+    "已是最新版本时会弹出明确提示，不再\"点了没反应\"",
+    "更新失败会说明原因（如服务器上还没有发布更新文件）"
+  ],
+  "releaseUrl": "https://github.com/gdx825/tcm-factory/releases/latest"
+}

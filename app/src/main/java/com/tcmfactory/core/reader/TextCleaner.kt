@@ -42,8 +42,8 @@ object TextCleaner {
     /** 句读终结符：这些字符结尾的行不会与下一行合并。 */
     private const val SENTENCE_ENDINGS = "。！？；：…—!?;:"
 
-    /** 右闭合类标点也算句读终结（如 ——」』）】》）。 */
-    private const val CLOSING_MARKS = "」』）】》〕〉\"\u2019\u201D"
+    /** 右闭合类标点也算句读终结（如 ——」』）】》）；半角右括号同样不能吞掉下一条。 */
+    private const val CLOSING_MARKS = "」』）】》〕〉)]\"\u2019\u201D"
 
     private val HEADING_PATTERNS = listOf(
         Regex("""^第[一二三四五六七八九十百千零〇\d]+[卷篇章节回]"""),
@@ -157,8 +157,13 @@ object TextCleaner {
         )
     }
 
-    /** 只要含句读标点，就说明是正文句子而非标题。 */
-    private const val TITLE_FORBIDDEN = "。，、；：！？…—「」『』（）《》〈〉【】“”‘’"
+    /**
+     * 只要含句读标点，就说明是正文句子而非标题。
+     *
+     * 顿号与间隔号不在此列：《温病条辨》《金匮要略》的篇名本身就带「、」与「·」
+     * （如「上焦篇·风温、温热、温疫、温毒、冬温」），把它们排除会导致篇名被吞进正文。
+     */
+    private const val TITLE_FORBIDDEN = "。，；：！？…—「」『』（）《》〈〉【】“”‘’"
 
     /**
      * 判断一行是否「像标题」：重排时必须在它前后断开，否则会把标题吞进正文。
@@ -176,7 +181,7 @@ object TextCleaner {
     }
 
     private fun looksLikeBareTitle(line: String): Boolean {
-        if (line.length !in 2..16) return false
+        if (line.length !in 2..32) return false
         if (line.first() in "，。、；：！？）】》」』") return false
         return line.none { it in TITLE_FORBIDDEN }
     }

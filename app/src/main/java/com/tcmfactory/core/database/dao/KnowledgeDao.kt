@@ -121,6 +121,23 @@ interface KnowledgeDao {
     @Query("SELECT id FROM questions WHERE packId = :packId AND externalId = :externalId LIMIT 1")
     suspend fun findQuestionId(packId: String, externalId: String): Long?
 
+    /** 一次取出本包已有题目的 (externalId, id)，供批量导入时避免逐题查询。 */
+    @Query("SELECT id, externalId FROM questions WHERE packId = :packId AND externalId IS NOT NULL")
+    suspend fun getQuestionIdsOfPack(packId: String): List<QuestionIdRow>
+
+    /**
+     * 旧通道导入的题目索引（非 tcm.quiz.* 知识包）。
+     *
+     * 用于「认领」历史重复题：用户此前从题库页导入过同一批题，若直接再内置一份，
+     * 同一道题会出现两次。按题干认领旧行（沿用原 id）即可保留答题记录与错题本。
+     */
+    @Query("SELECT id, stem FROM questions WHERE packId IS NULL OR packId NOT LIKE 'tcm.quiz.%'")
+    suspend fun getLegacyQuestionIndex(): List<LegacyQuestionRow>
+
+    /** 批量插入（已存在则跳过），用于首次安装内置题库时避免 3 万次逐条写入。 */
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    suspend fun insertQuestionsIgnore(questions: List<QuestionEntity>): List<Long>
+
     @Query("UPDATE questions SET packId = :packId, externalId = :externalId WHERE id = :id")
     suspend fun attachQuestionToPack(id: Long, packId: String, externalId: String)
 
@@ -159,6 +176,10 @@ interface KnowledgeDao {
 
     @Query("SELECT COUNT(*) FROM questions WHERE packId = :packId")
     suspend fun countQuestionsOfPack(packId: String): Int
+
+    data class QuestionIdRow(val id: Long, val externalId: String?)
+
+    data class LegacyQuestionRow(val id: Long, val stem: String)
 
     @Query("DELETE FROM questions WHERE packId = :packId")
     suspend fun deleteQuestionsOfPack(packId: String)

@@ -80,6 +80,17 @@ class BookRepository @Inject constructor(
     /** 是否已存在同名古籍。知识包导入前查重，避免重复入库。 */
     suspend fun existsByTitle(title: String): Boolean = bookDao.countByTitle(title) > 0
 
+    /**
+     * 移除指定标题的内置古籍。仅用于升级早期随包分发的占位本
+     * （如 v2.2.0 的《伤寒论（节选）》）；用户自行导入的书不受影响。
+     */
+    suspend fun removeBuiltinByTitle(title: String) = withContext(Dispatchers.IO) {
+        val book = bookDao.getBuiltinBookByTitle(title) ?: return@withContext
+        runCatching { File(booksDir, book.filePath).delete() }
+        bookDao.deleteBuiltinByTitle(title)
+        Unit
+    }
+
     // ---------------- 导入：分析（不落库） ----------------
 
     /**

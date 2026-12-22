@@ -133,8 +133,10 @@ object ChapterSplitter {
      * 这是古籍整理稿里最常见的标题形式（如「辨太阳病脉证并治上」）。
      */
     private fun isShortTitle(lines: List<String>, i: Int, trimmed: String): Boolean {
-        if (trimmed.length !in 2..16) return false
-        if (trimmed.any { it in "。，、；：！？（）《》「」" }) return false
+        // 篇名可到 20 余字（如「趺蹶手指臂肿转筋阴狐疝蛔虫病脉证治第十九」），
+        // 且《温病条辨》篇名含顿号——两者都不能按「正文句子」排除。
+        if (trimmed.length !in 2..32) return false
+        if (trimmed.any { it in "。，；：！？（）《》「」" }) return false
         val prevBlank = i == 0 || lines[i - 1].isBlank()
         val nextBlank = i == lines.size - 1 || lines[i + 1].isBlank()
         return prevBlank && nextBlank

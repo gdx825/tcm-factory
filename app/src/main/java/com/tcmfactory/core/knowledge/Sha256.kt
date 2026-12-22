@@ -25,6 +25,20 @@ object Sha256 {
 
     fun of(bytes: ByteArray): String = hex(MessageDigest.getInstance("SHA-256").digest(bytes))
 
+    /** 流式计算文件摘要，避免为校验 20MB 的安装包再分配一块同样大小的内存。 */
+    fun of(file: java.io.File): String {
+        val digest = MessageDigest.getInstance("SHA-256")
+        file.inputStream().use { input ->
+            val buffer = ByteArray(64 * 1024)
+            while (true) {
+                val n = input.read(buffer)
+                if (n < 0) break
+                digest.update(buffer, 0, n)
+            }
+        }
+        return hex(digest.digest())
+    }
+
     /**
      * 常量时间比较，避免因提前返回而泄露摘要信息。
      * 同时容忍大小写差异与首尾空白（部分工具导出时会带上）。

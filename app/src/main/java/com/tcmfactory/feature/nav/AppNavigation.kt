@@ -14,11 +14,14 @@ import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.dp
+import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.ViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.NavType
@@ -42,8 +45,9 @@ import com.tcmfactory.feature.recite.ReciteHomeScreen
 import com.tcmfactory.feature.legal.LegalDetailScreen
 import com.tcmfactory.feature.settings.SettingsScreen
 import com.tcmfactory.feature.supporter.RewardScreen
-import com.tcmfactory.feature.supporter.SupporterListScreen
 import com.tcmfactory.feature.stats.StatsScreen
+import com.tcmfactory.feature.update.AppUpdateDialog
+import com.tcmfactory.feature.update.AppUpdateViewModel
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -91,8 +95,6 @@ object Routes {
     const val STATS = "stats"
     /** 支持开发（打赏入口） */
     const val REWARD = "reward"
-    /** 公开支持者名单 */
-    const val SUPPORTERS = "supporters"
     /** 完整免责条款（设置页入口；首次启动的确认页直接复用同一界面） */
     const val LEGAL = "legal"
 
@@ -119,6 +121,11 @@ fun AppNavigation(settings: UserSettings) {
     val backStackEntry by navController.currentBackStackEntryAsState()
     val currentRoute = backStackEntry?.destination?.route
     val showBottomBar = BottomTab.entries.any { it.route == currentRoute }
+
+    val updateViewModel: AppUpdateViewModel = hiltViewModel()
+    val updateState by updateViewModel.state.collectAsStateWithLifecycle()
+    // 每次进入主界面（冷启动）自动检查一次；失败静默处理，不打扰使用。
+    LaunchedEffect(Unit) { updateViewModel.check(manual = false) }
 
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
@@ -225,24 +232,14 @@ fun AppNavigation(settings: UserSettings) {
                     onOpenKnowledge = { navController.navigate(Routes.KNOWLEDGE) },
                     onOpenStats = { navController.navigate(Routes.STATS) },
                     onOpenLegal = { navController.navigate(Routes.LEGAL) },
-                    onOpenReward = { navController.navigate(Routes.REWARD) },
-                    onOpenSupporters = { navController.navigate(Routes.SUPPORTERS) }
+                    onOpenReward = { navController.navigate(Routes.REWARD) }
                 )
             }
             composable(Routes.LEGAL) {
                 LegalDetailScreen(onBack = { navController.popBackStack() })
             }
             composable(Routes.REWARD) {
-                RewardScreen(
-                    onBack = { navController.popBackStack() },
-                    onOpenSupporterList = { navController.navigate(Routes.SUPPORTERS) }
-                )
-            }
-            composable(Routes.SUPPORTERS) {
-                SupporterListScreen(
-                    onBack = { navController.popBackStack() },
-                    onOpenReward = { navController.navigate(Routes.REWARD) }
-                )
+                RewardScreen(onBack = { navController.popBackStack() })
             }
             composable(Routes.KNOWLEDGE) {
                 KnowledgeScreen(onBack = { navController.popBackStack() })
@@ -252,4 +249,13 @@ fun AppNavigation(settings: UserSettings) {
             }
         }
     }
+
+    AppUpdateDialog(
+        state = updateState,
+        onDismiss = updateViewModel::dismiss,
+        onDownload = updateViewModel::download,
+        onCancelDownload = updateViewModel::cancelDownload,
+        onInstall = updateViewModel::install,
+        onOpenBrowser = updateViewModel::openInBrowser
+    )
 }

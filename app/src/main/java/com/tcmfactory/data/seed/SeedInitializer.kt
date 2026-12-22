@@ -90,7 +90,11 @@ class SeedInitializer @Inject constructor(
         names.forEach { name ->
             runCatching {
                 val bytes = context.assets.open("$BUNDLED_PACK_DIR/$name").use { it.readBytes() }
-                val report = knowledgeRepository.installFromBytes(bytes, name)
+                val report = knowledgeRepository.installFromBytes(
+                    bytes = bytes,
+                    displayName = name,
+                    skipIfSameVersion = true
+                )
                 if (report.success) {
                     added += report.added
                     updated += report.updated
@@ -118,18 +122,31 @@ class SeedInitializer @Inject constructor(
         }
     }
 
-    /** 内置演示古籍：让用户开箱即可体验阅读器与读经制卡。 */
+    /**
+     * 写入随 APK 分发的内置古籍全文。
+     *
+     * 每次启动只做「按书名查重」的轻量检查，缺哪本补哪本 ——
+     * 老版本只内置过《伤寒论（节选）》，升级后会被替换为全文。
+     */
     private suspend fun seedBooks() {
-        if (bookRepository.bookCount() > 0) return
+        // 旧版内置的节选本：移除后由下面的全文版接管
+        runCatching { bookRepository.removeBuiltinByTitle("伤寒论（节选）") }
+            .onFailure { Log.w(TAG, "移除旧版内置节选失败", it) }
+
         SeedBooks.books.forEach { book ->
+            if (bookRepository.existsByTitle(book.title)) return@forEach
             runCatching {
+                val content = context.assets.open(book.assetPath)
+                    .bufferedReader(Charsets.UTF_8)
+                    .use { it.readText() }
                 bookRepository.importBuiltin(
                     title = book.title,
                     author = book.author,
                     dynasty = book.dynasty,
-                    content = book.content
+                    content = content
                 )
-            }
+                Log.i(TAG, "内置古籍《${book.title}》导入完成")
+            }.onFailure { Log.e(TAG, "内置古籍《${book.title}》导入失败", it) }
         }
     }
 

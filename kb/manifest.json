@@ -92,19 +92,6 @@
       "bytes": 20605,
       "sha256": "b793c1d1481dc615cb497f7ba3d0374bdc0a4da36ecf2b19267ea329c5d770a9",
       "url": "packs/tcm.quiz.internal-1.0.0.json"
-    },
-    {
-      "packId": "tcm.supporters",
-      "packName": "支持者名单",
-      "kind": "supporters",
-      "version": "1.0.0",
-      "subject": null,
-      "description": "感谢每一位支持过这个项目的人。本名单仅收录主动同意公开留名的支持者。",
-      "license": null,
-      "itemCount": 0,
-      "bytes": 408,
-      "sha256": "5d108cd979e6f7e203fdf42cb8fe8a0afcdd85b3f2b76293347750666dbdfc6d",
-      "url": "packs/tcm.supporters-1.0.0.json"
     }
   ]
 }

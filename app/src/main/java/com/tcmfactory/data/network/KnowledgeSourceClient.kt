@@ -109,7 +109,7 @@ class KnowledgeSourceClient @Inject constructor(
     ): Result<ByteArray> = withContext(Dispatchers.IO) {
         runCatching {
             assertTransportAllowed(url)
-            fetcher.getBytes(url, maxBytes, onProgress)
+            fetcher.getBytes(url, maxBytes, onProgress = onProgress)
         }
     }
 
