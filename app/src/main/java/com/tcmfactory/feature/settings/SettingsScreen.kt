@@ -104,7 +104,6 @@ fun SettingsScreen(
     onOpenKnowledge: () -> Unit = {},
     onOpenStats: () -> Unit = {},
     onOpenLegal: () -> Unit = {},
-    onOpenReward: () -> Unit = {},
     viewModel: SettingsViewModel = hiltViewModel(),
     updateViewModel: AppUpdateViewModel = hiltViewModel()
 ) {
@@ -347,12 +346,6 @@ fun SettingsScreen(
                     title = "检查更新",
                     subtitle = updateSubtitle,
                     onClick = { updateViewModel.check(true) }
-                )
-                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-                NavRow(
-                    title = "支持开发",
-                    subtitle = "本软件完全免费，所有功能无限制。打赏仅用于支持开发",
-                    onClick = onOpenReward
                 )
             }
         }
