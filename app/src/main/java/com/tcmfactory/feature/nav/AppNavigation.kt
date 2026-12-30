@@ -44,7 +44,6 @@ import com.tcmfactory.feature.recite.CardReviewScreen
 import com.tcmfactory.feature.recite.ReciteHomeScreen
 import com.tcmfactory.feature.legal.LegalDetailScreen
 import com.tcmfactory.feature.settings.SettingsScreen
-import com.tcmfactory.feature.supporter.RewardScreen
 import com.tcmfactory.feature.stats.StatsScreen
 import com.tcmfactory.feature.update.AppUpdateDialog
 import com.tcmfactory.feature.update.AppUpdateViewModel
@@ -93,8 +92,6 @@ object Routes {
     const val PROFILE = "profile"
     const val KNOWLEDGE = "knowledge"
     const val STATS = "stats"
-    /** 支持开发（打赏入口） */
-    const val REWARD = "reward"
     /** 完整免责条款（设置页入口；首次启动的确认页直接复用同一界面） */
     const val LEGAL = "legal"
 
@@ -231,15 +228,11 @@ fun AppNavigation(settings: UserSettings) {
                 SettingsScreen(
                     onOpenKnowledge = { navController.navigate(Routes.KNOWLEDGE) },
                     onOpenStats = { navController.navigate(Routes.STATS) },
-                    onOpenLegal = { navController.navigate(Routes.LEGAL) },
-                    onOpenReward = { navController.navigate(Routes.REWARD) }
+                    onOpenLegal = { navController.navigate(Routes.LEGAL) }
                 )
             }
             composable(Routes.LEGAL) {
                 LegalDetailScreen(onBack = { navController.popBackStack() })
-            }
-            composable(Routes.REWARD) {
-                RewardScreen(onBack = { navController.popBackStack() })
             }
             composable(Routes.KNOWLEDGE) {
                 KnowledgeScreen(onBack = { navController.popBackStack() })
